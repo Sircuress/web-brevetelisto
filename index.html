@@ -1,0 +1,1140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BreveteListo · Tu ruta hacia el brevete en Lima</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* ============ TOKENS ============ */
+:root{
+  --asphalt:#1B2430;       /* sidebar / road */
+  --asphalt-2:#232F3D;
+  --asphalt-line:#33414f;
+  --ink:#1B2430;
+  --muted:#5C6B7A;
+  --mist:#EEF2F7;          /* page bg */
+  --paper:#FFFFFF;
+  --line:#E3E9F0;
+  --sky:#2E6BE6;           /* primary action */
+  --sky-dark:#1E55C4;
+  --lane:#FFC93C;          /* lane-marking accent (signature) */
+  --go:#18A558;            /* aprobado */
+  --go-soft:#E6F6ED;
+  --wait:#E8833A;          /* observado */
+  --wait-soft:#FCEEE2;
+  --proc:#2E6BE6;          /* en proceso */
+  --proc-soft:#E6EEFB;
+  --lock:#9AA7B4;          /* pendiente / bloqueado */
+  --lock-soft:#EEF1F5;
+  --stop:#C8392E;
+  --radius:14px;
+  --shadow:0 1px 2px rgba(27,36,48,.06), 0 8px 24px rgba(27,36,48,.07);
+  --shadow-lg:0 12px 40px rgba(27,36,48,.16);
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  font-family:'Inter',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  color:var(--ink);background:var(--mist);
+  -webkit-font-smoothing:antialiased;line-height:1.5;
+}
+h1,h2,h3,h4,.display{font-family:'Space Grotesk','Inter',sans-serif;letter-spacing:-.01em}
+button{font-family:inherit;cursor:pointer}
+a{color:var(--sky);text-decoration:none}
+.hidden{display:none !important}
+
+/* ============ LOGIN ============ */
+#auth{min-height:100vh;display:grid;grid-template-columns:1.05fr 1fr}
+.auth-brand{
+  background:var(--asphalt);color:#fff;position:relative;overflow:hidden;
+  padding:54px 56px;display:flex;flex-direction:column;justify-content:space-between;
+}
+.auth-brand::after{ /* lane markings */
+  content:"";position:absolute;left:50%;top:0;bottom:0;width:8px;transform:translateX(-50%);
+  background:repeating-linear-gradient(var(--lane) 0 34px,transparent 34px 70px);opacity:.16;
+}
+.brand-logo{display:flex;align-items:center;gap:12px;font-family:'Space Grotesk';font-weight:700;font-size:21px;z-index:1}
+.brand-mark{width:40px;height:40px;border-radius:11px;background:var(--lane);color:var(--asphalt);
+  display:grid;place-items:center;font-size:22px;font-weight:700}
+.auth-hero{z-index:1}
+.auth-hero .eyebrow{font-size:12px;letter-spacing:.16em;text-transform:uppercase;color:var(--lane);font-weight:600}
+.auth-hero h1{font-size:46px;line-height:1.04;margin:14px 0 16px;font-weight:700}
+.auth-hero p{color:#B9C4D0;font-size:16px;max-width:30ch}
+.route-mini{z-index:1;display:flex;flex-direction:column;gap:14px;margin-top:8px}
+.route-mini .rm{display:flex;align-items:center;gap:14px;color:#cdd6e0;font-size:14px}
+.route-mini .dot{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;
+  background:var(--asphalt-2);border:2px solid var(--asphalt-line);font-family:'Space Grotesk';font-weight:600;font-size:14px;color:#fff}
+
+.auth-panel{display:grid;place-items:center;padding:40px 24px;background:var(--mist)}
+.auth-card{width:100%;max-width:400px;background:var(--paper);border:1px solid var(--line);
+  border-radius:var(--radius);box-shadow:var(--shadow);padding:34px 32px}
+.auth-card h2{margin:0 0 4px;font-size:25px}
+.auth-card .sub{color:var(--muted);font-size:14px;margin-bottom:22px}
+.field{margin-bottom:15px}
+.field label{display:block;font-size:12.5px;font-weight:600;margin-bottom:6px;color:#3a4756}
+.field input,.field select{width:100%;padding:11px 13px;border:1.5px solid var(--line);border-radius:10px;
+  font-size:14.5px;font-family:inherit;background:#fff;transition:border-color .15s,box-shadow .15s}
+.field input:focus,.field select:focus{outline:none;border-color:var(--sky);box-shadow:0 0 0 3px rgba(46,107,230,.15)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:none;border-radius:10px;
+  padding:12px 18px;font-weight:600;font-size:14.5px;transition:transform .08s,background .15s,box-shadow .15s}
+.btn:active{transform:translateY(1px)}
+.btn-primary{background:var(--sky);color:#fff;width:100%}
+.btn-primary:hover{background:var(--sky-dark)}
+.btn-ghost{background:transparent;color:var(--sky)}
+.btn-light{background:var(--mist);color:var(--ink);border:1px solid var(--line)}
+.btn-light:hover{background:#e6ecf3}
+.btn-sm{padding:7px 12px;font-size:13px;border-radius:8px}
+.btn-danger{background:var(--wait-soft);color:#a8531a;border:1px solid #f3d6bf}
+.btn-go{background:var(--go-soft);color:#0f7a3f;border:1px solid #bfe6cd}
+.auth-switch{text-align:center;font-size:13.5px;color:var(--muted);margin-top:16px}
+.demo-box{margin-top:18px;background:var(--mist);border:1px dashed var(--line);border-radius:10px;padding:12px 14px;font-size:12.5px;color:#46535f}
+.demo-box b{color:var(--ink)}
+.demo-box .pill{display:inline-block;background:#fff;border:1px solid var(--line);border-radius:6px;padding:1px 7px;margin:2px 3px 2px 0;font-family:'Space Grotesk';font-size:12px}
+.err{background:var(--wait-soft);color:#a8531a;border:1px solid #f3d6bf;border-radius:9px;padding:9px 12px;font-size:13px;margin-bottom:14px}
+
+/* ============ APP SHELL ============ */
+#app{min-height:100vh;display:grid;grid-template-columns:260px 1fr}
+.sidebar{background:var(--asphalt);color:#cdd6e0;display:flex;flex-direction:column;
+  position:sticky;top:0;height:100vh;padding:20px 16px;gap:6px}
+.sb-brand{display:flex;align-items:center;gap:11px;padding:6px 8px 16px;color:#fff;font-family:'Space Grotesk';font-weight:700;font-size:18px}
+.sb-brand .brand-mark{width:34px;height:34px;border-radius:9px;font-size:18px}
+.sb-role{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#7d8b99;padding:8px 10px 4px;font-weight:600}
+.nav-item{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:10px;color:#cdd6e0;
+  font-size:14px;font-weight:500;border:none;background:transparent;width:100%;text-align:left;transition:background .12s,color .12s}
+.nav-item .ico{width:20px;text-align:center;font-size:16px}
+.nav-item:hover{background:var(--asphalt-2);color:#fff}
+.nav-item.active{background:var(--sky);color:#fff}
+.nav-item.active .ico{color:#fff}
+.nav-badge{margin-left:auto;background:var(--wait);color:#fff;font-size:11px;font-weight:700;border-radius:20px;padding:1px 8px;font-family:'Space Grotesk'}
+.sb-foot{margin-top:auto;border-top:1px solid var(--asphalt-line);padding-top:12px}
+.sb-user{display:flex;align-items:center;gap:11px;padding:8px 10px}
+.avatar{width:38px;height:38px;border-radius:10px;background:var(--lane);color:var(--asphalt);
+  display:grid;place-items:center;font-family:'Space Grotesk';font-weight:700;font-size:15px;flex-shrink:0}
+.sb-user .info{overflow:hidden}
+.sb-user .nm{color:#fff;font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb-user .dn{color:#8b97a4;font-size:12px}
+
+/* main */
+.main{min-width:0}
+.topbar{background:var(--paper);border-bottom:1px solid var(--line);padding:16px 32px;
+  display:flex;align-items:center;gap:14px;position:sticky;top:0;z-index:20}
+.topbar h2{margin:0;font-size:20px}
+.topbar .sub{color:var(--muted);font-size:13px;margin-top:1px}
+.menu-toggle{display:none;background:var(--mist);border:1px solid var(--line);border-radius:9px;width:40px;height:40px;font-size:18px}
+.tag{margin-left:auto;display:inline-flex;align-items:center;gap:7px;background:var(--proc-soft);color:var(--sky);
+  font-size:12.5px;font-weight:600;border-radius:20px;padding:6px 13px}
+.tag.admin{background:#efe6fb;color:#6b3fb5}
+.content{padding:28px 32px 60px;max-width:1180px}
+
+/* cards / grid */
+.grid{display:grid;gap:18px}
+.cards-3{grid-template-columns:repeat(3,1fr)}
+.cards-4{grid-template-columns:repeat(4,1fr)}
+.cards-2{grid-template-columns:1fr 1fr}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow)}
+.card-pad{padding:20px 22px}
+.card h3{margin:0 0 4px;font-size:16px}
+.section-title{font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);font-weight:700;margin:6px 0 14px}
+
+/* metric */
+.metric{padding:20px 22px}
+.metric .m-top{display:flex;align-items:center;justify-content:space-between}
+.metric .m-ico{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;font-size:18px;background:var(--proc-soft)}
+.metric .m-val{font-family:'Space Grotesk';font-size:34px;font-weight:700;line-height:1;margin:14px 0 3px}
+.metric .m-lbl{color:var(--muted);font-size:13px}
+
+/* ============ ROUTE (signature) ============ */
+.route{position:relative;padding:6px 0}
+.route-step{display:flex;gap:20px;position:relative;padding-bottom:6px}
+.route-rail{position:relative;width:48px;flex-shrink:0;display:flex;flex-direction:column;align-items:center}
+.route-node{width:48px;height:48px;border-radius:50%;display:grid;place-items:center;
+  font-family:'Space Grotesk';font-weight:700;font-size:18px;flex-shrink:0;z-index:2;
+  border:3px solid var(--paper);box-shadow:0 0 0 1px var(--line)}
+.route-line{flex:1;width:5px;margin:4px 0;border-radius:4px;min-height:30px;
+  background:repeating-linear-gradient(var(--lock) 0 9px,transparent 9px 18px)}
+.route-step:last-child .route-line{display:none}
+.route-body{flex:1;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);
+  padding:16px 18px;margin-bottom:16px;box-shadow:var(--shadow);transition:box-shadow .2s,border-color .2s}
+.route-step.is-current .route-body{border-color:var(--sky);box-shadow:0 0 0 3px rgba(46,107,230,.12),var(--shadow)}
+.route-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.route-head .ttl{font-family:'Space Grotesk';font-weight:600;font-size:16.5px;display:flex;align-items:center;gap:9px}
+.route-place{color:var(--muted);font-size:12.5px;margin-top:2px}
+.route-detail{margin-top:11px;font-size:13.5px;color:#46535f;border-top:1px dashed var(--line);padding-top:11px}
+.route-detail .obs{background:var(--wait-soft);border:1px solid #f3d6bf;border-radius:9px;padding:9px 12px;color:#8a4216;margin-top:8px}
+
+/* status chips */
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:700;border-radius:20px;
+  padding:4px 11px;letter-spacing:.02em;font-family:'Space Grotesk'}
+.chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.chip.aprobado{background:var(--go-soft);color:#0f7a3f}
+.chip.observado{background:var(--wait-soft);color:#b35a1d}
+.chip.en_proceso{background:var(--proc-soft);color:var(--sky)}
+.chip.pendiente{background:var(--lock-soft);color:#67737f}
+.node-aprobado{background:var(--go);color:#fff;box-shadow:0 0 0 1px var(--go)}
+.node-observado{background:var(--wait);color:#fff;box-shadow:0 0 0 1px var(--wait)}
+.node-en_proceso{background:var(--sky);color:#fff;box-shadow:0 0 0 1px var(--sky)}
+.node-pendiente{background:#fff;color:var(--lock);box-shadow:0 0 0 1px var(--line)}
+.is-current .route-node.node-en_proceso{animation:pulse 2s infinite}
+.is-current .route-node.node-observado{animation:pulse 2s infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 1px currentColor,0 0 0 0 rgba(46,107,230,.4)}70%{box-shadow:0 0 0 1px currentColor,0 0 0 12px rgba(46,107,230,0)}100%{box-shadow:0 0 0 1px currentColor,0 0 0 0 rgba(46,107,230,0)}}
+.line-done{background:var(--go)!important}
+
+/* progress bar */
+.prog-wrap{display:flex;align-items:center;gap:14px;margin-top:6px}
+.prog{flex:1;height:10px;background:var(--lock-soft);border-radius:20px;overflow:hidden}
+.prog i{display:block;height:100%;background:linear-gradient(90deg,var(--go),#2bb86b);border-radius:20px;transition:width .5s}
+.prog-pct{font-family:'Space Grotesk';font-weight:700;font-size:15px;min-width:42px;text-align:right}
+
+/* tips */
+.tips{background:linear-gradient(135deg,#222f3d,#1B2430);color:#fff;border-radius:var(--radius);padding:22px 24px;position:relative;overflow:hidden}
+.tips::after{content:"💡";position:absolute;right:-8px;top:-14px;font-size:120px;opacity:.07}
+.tips .te{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--lane);font-weight:700}
+.tips h3{margin:6px 0 12px;font-size:18px}
+.tips ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px}
+.tips li{display:flex;gap:11px;font-size:13.5px;color:#dbe2ea;line-height:1.45}
+.tips li .tn{flex-shrink:0;width:22px;height:22px;border-radius:6px;background:rgba(255,201,60,.16);color:var(--lane);
+  display:grid;place-items:center;font-family:'Space Grotesk';font-weight:700;font-size:12px}
+
+/* tables */
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:var(--radius);background:#fff}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{background:var(--mist);text-align:left;padding:12px 16px;font-weight:600;color:#46535f;font-size:12px;
+  letter-spacing:.03em;text-transform:uppercase;white-space:nowrap;border-bottom:1px solid var(--line)}
+td{padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:#fafbfd}
+.u-name{font-weight:600}
+.u-dni{color:var(--muted);font-size:12.5px;font-family:'Space Grotesk'}
+.inactive{opacity:.55}
+
+/* filters */
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.toolbar input,.toolbar select{padding:9px 12px;border:1.5px solid var(--line);border-radius:9px;font-size:13.5px;font-family:inherit;background:#fff}
+.toolbar input:focus,.toolbar select:focus{outline:none;border-color:var(--sky)}
+.search{flex:1;min-width:200px}
+
+/* clinics */
+.clinic{display:flex;flex-direction:column;gap:9px}
+.clinic .ch{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.clinic h4{margin:0;font-size:15.5px}
+.clinic .dist{display:inline-block;background:var(--mist);border-radius:6px;padding:2px 9px;font-size:11.5px;color:#46535f;font-weight:600;margin-top:3px}
+.clinic .meta{font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:4px}
+.clinic .meta b{color:var(--ink);font-weight:600}
+.star{color:var(--lane);font-family:'Space Grotesk';font-weight:700;font-size:13px;display:inline-flex;align-items:center;gap:3px}
+
+/* modal */
+.modal-bg{position:fixed;inset:0;background:rgba(27,36,48,.5);display:grid;place-items:center;z-index:100;padding:20px;backdrop-filter:blur(2px)}
+.modal{background:#fff;border-radius:16px;box-shadow:var(--shadow-lg);width:100%;max-width:480px;max-height:90vh;overflow:auto}
+.modal-head{padding:20px 24px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+.modal-head h3{margin:0;font-size:18px}
+.modal-x{background:var(--mist);border:none;border-radius:8px;width:32px;height:32px;font-size:17px;color:var(--muted)}
+.modal-body{padding:22px 24px}
+.modal-foot{padding:16px 24px;border-top:1px solid var(--line);display:flex;gap:10px;justify-content:flex-end}
+
+.empty{text-align:center;padding:50px 20px;color:var(--muted)}
+.empty .em-ico{font-size:42px;margin-bottom:8px}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--asphalt);color:#fff;
+  padding:13px 22px;border-radius:30px;font-size:14px;font-weight:500;box-shadow:var(--shadow-lg);z-index:200;opacity:0;transition:all .3s;display:flex;gap:9px;align-items:center}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.disclaimer{font-size:12px;color:var(--muted);background:var(--mist);border:1px solid var(--line);border-radius:10px;padding:11px 14px;margin-top:18px}
+/* banner de cita programada */
+.appt-banner{display:flex;align-items:center;gap:16px;background:linear-gradient(100deg,#eaf1fe,#f4f8ff);
+  border:1px solid #cfe0fb;border-left:5px solid var(--sky);border-radius:var(--radius);padding:16px 20px;margin-bottom:18px}
+.appt-banner .ab-ico{width:46px;height:46px;border-radius:12px;background:var(--sky);color:#fff;display:grid;place-items:center;font-size:22px;flex-shrink:0}
+.appt-banner .ab-t{font-family:'Space Grotesk';font-weight:700;font-size:15px;color:#13386f}
+.appt-banner .ab-d{font-size:13.5px;color:#2b4a78;margin-top:2px}
+.appt-banner .ab-d b{color:#13386f}
+.appt-banner .ab-cta{margin-left:auto}
+@media(max-width:560px){.appt-banner{flex-wrap:wrap}.appt-banner .ab-cta{margin-left:0;width:100%}.appt-banner .ab-cta .btn{width:100%}}
+
+/* responsive */
+@media(max-width:980px){
+  .cards-4{grid-template-columns:1fr 1fr}.cards-3{grid-template-columns:1fr 1fr}
+  #auth{grid-template-columns:1fr}.auth-brand{display:none}
+}
+@media(max-width:760px){
+  #app{grid-template-columns:1fr}
+  .sidebar{position:fixed;left:0;top:0;z-index:60;transform:translateX(-100%);transition:transform .25s;width:260px}
+  .sidebar.open{transform:translateX(0);box-shadow:var(--shadow-lg)}
+  .menu-toggle{display:grid;place-items:center}
+  .cards-4,.cards-3,.cards-2{grid-template-columns:1fr}
+  .content,.topbar{padding-left:18px;padding-right:18px}
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:55}
+}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ============ AUTH ============ -->
+<div id="auth">
+  <div class="auth-brand">
+    <div class="brand-logo"><span class="brand-mark">🪪</span> BreveteListo</div>
+    <div class="auth-hero">
+      <div class="eyebrow">Lima · Perú</div>
+      <h1>Tu ruta hacia el brevete, paso a paso.</h1>
+      <p>Agenda tus citas, sigue tu progreso y aprueba cada etapa sin perderte en el trámite.</p>
+    </div>
+    <div class="route-mini">
+      <div class="rm"><span class="dot">1</span> Examen médico · clínica autorizada</div>
+      <div class="rm"><span class="dot">2</span> Prueba escrita · MML</div>
+      <div class="rm"><span class="dot">3</span> Prueba de manejo · MML</div>
+      <div class="rm"><span class="dot">4</span> Recojo de licencia · MML</div>
+    </div>
+  </div>
+  <div class="auth-panel">
+    <!-- LOGIN -->
+    <div class="auth-card" id="loginCard">
+      <h2>Inicia sesión</h2>
+      <p class="sub">Ingresa con tu DNI para continuar tu trámite.</p>
+      <div id="loginErr"></div>
+      <div class="field"><label>DNI</label><input id="liDni" maxlength="8" inputmode="numeric" placeholder="71234567" autocomplete="username"></div>
+      <div class="field"><label>Contraseña</label><input id="liPass" type="password" placeholder="••••••••" autocomplete="current-password"></div>
+      <button class="btn btn-primary" onclick="doLogin()">Ingresar</button>
+      <div class="auth-switch">¿Aún no tienes cuenta? <a onclick="showAuth('register')">Regístrate aquí</a></div>
+      <div class="demo-box">
+        <b>Cuentas de prueba</b><br>
+        Administrador → <span class="pill">70000001</span><span class="pill">admin123</span><br>
+        Usuario → <span class="pill">71234567</span><span class="pill">user123</span>
+      </div>
+    </div>
+    <!-- REGISTER -->
+    <div class="auth-card hidden" id="registerCard">
+      <h2>Crea tu cuenta</h2>
+      <p class="sub">Solo necesitas tus datos personales para empezar.</p>
+      <div id="regErr"></div>
+      <div class="row2">
+        <div class="field"><label>Nombres</label><input id="rgNom" placeholder="Carlos"></div>
+        <div class="field"><label>Apellidos</label><input id="rgApe" placeholder="Quispe"></div>
+      </div>
+      <div class="row2">
+        <div class="field"><label>DNI</label><input id="rgDni" maxlength="8" inputmode="numeric" placeholder="71234567"></div>
+        <div class="field"><label>Teléfono</label><input id="rgTel" maxlength="9" inputmode="numeric" placeholder="987654321"></div>
+      </div>
+      <div class="field"><label>Correo electrónico</label><input id="rgEmail" type="email" placeholder="correo@ejemplo.com"></div>
+      <div class="field"><label>Categoría de licencia</label>
+        <select id="rgCat">
+          <option value="A-I">A-I (autos particulares)</option>
+          <option value="A-IIa">A-IIa (transporte de personas)</option>
+          <option value="A-IIIa">A-IIIa (mercancías)</option>
+          <option value="B-IIc">B-IIc (motos)</option>
+        </select>
+      </div>
+      <div class="field"><label>Contraseña</label><input id="rgPass" type="password" placeholder="Mínimo 6 caracteres"></div>
+      <button class="btn btn-primary" onclick="doRegister()">Crear cuenta y empezar</button>
+      <div class="auth-switch">¿Ya tienes cuenta? <a onclick="showAuth('login')">Inicia sesión</a></div>
+    </div>
+  </div>
+</div>
+
+<!-- ============ APP ============ -->
+<div id="app" class="hidden">
+  <aside class="sidebar" id="sidebar">
+    <div class="sb-brand"><span class="brand-mark">🪪</span> BreveteListo</div>
+    <div class="sb-role" id="sbRole"></div>
+    <nav id="navList"></nav>
+    <div class="sb-foot">
+      <div class="sb-user">
+        <div class="avatar" id="sbAvatar">--</div>
+        <div class="info"><div class="nm" id="sbName">--</div><div class="dn" id="sbDni">--</div></div>
+      </div>
+      <button class="nav-item" onclick="logout()"><span class="ico">⤶</span> Cerrar sesión</button>
+    </div>
+  </aside>
+  <div class="scrim hidden" id="scrim" onclick="toggleMenu()"></div>
+
+  <main class="main">
+    <header class="topbar">
+      <button class="menu-toggle" onclick="toggleMenu()">☰</button>
+      <div><h2 id="pageTitle">Mi Ruta</h2><div class="sub" id="pageSub"></div></div>
+      <span class="tag" id="roleTag"></span>
+    </header>
+    <div class="content" id="view"></div>
+  </main>
+</div>
+
+<div id="modalRoot"></div>
+<div class="toast" id="toast"></div>
+
+
+<script src="logic.js"></script>
+
+
+<script>
+/* ============================================================
+   DATOS BASE Y CONEXIÓN A API (PHP + MYSQL)
+============================================================ */
+const API_URL = 'api.php';
+
+const STAGES=[
+  {n:1,name:'Examen Médico',place:'Clínica autorizada por la MML',short:'Médico',ico:'🩺'},
+  {n:2,name:'Prueba Escrita',place:'Sede de la MML',short:'Escrita',ico:'📝'},
+  {n:3,name:'Prueba de Manejo',place:'Circuito de la MML',short:'Manejo',ico:'🚗'},
+  {n:4,name:'Recojo de Licencia',place:'Sede de la MML',short:'Licencia',ico:'🪪'},
+];
+
+const TIPS={
+  1:{titulo:'Etapa 1 · Examen Médico',tips:[
+    'Lleva tu DNI original. Sin él no podrás rendir el examen.',
+    'Evita consumir alcohol al menos 24 horas antes; afecta el examen psicosensométrico.',
+    'Si usas lentes o lentes de contacto, llévalos puestos. La prueba de visión los considera.',
+    'Duerme bien la noche anterior: se evalúan reflejos, coordinación y audición.',
+    'Reserva tu cita con anticipación en una clínica autorizada (revisa la sección "Clínicas").'
+  ]},
+  2:{titulo:'Etapa 2 · Prueba Escrita',tips:[
+    'Estudia el Reglamento Nacional de Tránsito y el balotario oficial de preguntas.',
+    'Repasa bien las señales: reguladoras, preventivas e informativas son las más preguntadas.',
+    'Solo puedes rendir esta prueba si tu examen médico fue aprobado.',
+    'Lleva tu DNI y llega temprano; la prueba se rinde en computadora en la sede de la MML.',
+    'Practica con simulacros en línea para acostumbrarte al tiempo límite.'
+  ]},
+  3:{titulo:'Etapa 3 · Prueba de Manejo',tips:[
+    'Practica con un vehículo de la misma categoría de licencia que solicitas.',
+    'Domina maniobras clave: estacionamiento en retroceso, rampa y respeto de señales.',
+    'Revisa espejos y cinturón antes de arrancar; el evaluador observa desde el inicio.',
+    'Mantén la calma y velocidad moderada; los errores comunes son por nervios y exceso de velocidad.',
+    'Llega temprano con tu DNI y descansado para rendir mejor en el circuito.'
+  ]},
+  4:{titulo:'Etapa 4 · Recojo de Licencia',tips:[
+    '¡Ya casi terminas! Lleva tu DNI y el comprobante de pago del trámite.',
+    'Verifica que tus datos (nombres, categoría, fecha de nacimiento) estén correctos en la tarjeta.',
+    'Revisa la fecha de vencimiento de tu brevete apenas lo recibas.',
+    'Guarda tu licencia en buen estado; te la pedirán en cualquier control de tránsito.',
+    'Lleva siempre tu brevete contigo al conducir.'
+  ]},
+  0:{titulo:'¡Trámite completado! 🎉',tips:[
+    'Felicitaciones, ya obtuviste tu brevete. Conduce siempre con responsabilidad.',
+    'Renueva tu licencia antes de su fecha de vencimiento para evitar multas.',
+    'Mantén tu documentación del vehículo (SOAT y revisión técnica) al día.',
+    'Recuerda: el respeto a las señales y los límites de velocidad salva vidas.'
+  ]}
+};
+
+let CLINICS = [];
+let DATA = { users: [], appts: [] };
+let SESSION = null, currentView = 'ruta';
+
+/* ----- Cliente HTTP RESTful ----- */
+async function apiCall(method, resource, id = null, payload = null) {
+  try {
+    let url = `${API_URL}?resource=${resource}`;
+    if (id !== null) url += `&id=${id}`;
+
+    const opts = { method, headers: {} };
+    if (payload) {
+      opts.headers['Content-Type'] = 'application/json';
+      opts.body = JSON.stringify(payload);
+    }
+
+    const res = await fetch(url, opts);
+    const json = await res.json();
+    if (!json.ok) {
+      return { ok: false, error: json.error || 'Error en el servidor.' };
+    }
+    if (json.data) {
+      DATA.users = json.data.users || [];
+      DATA.appts = json.data.appts || [];
+      CLINICS = json.data.clinics || [];
+      if (SESSION) {
+        const updated = DATA.users.find(u => u.dni === SESSION.dni);
+        if (updated) SESSION = updated;
+      }
+    }
+    return json;
+  } catch (err) {
+    console.error(err);
+    return { ok: false, error: 'Error de red al conectar con api.php.' };
+  }
+}
+
+// Al cargar, verifica si hay sesión activa en PHP ($_SESSION)
+window.addEventListener('DOMContentLoaded', async () => {
+  const res = await apiCall('GET', 'init');
+  if (!res.ok) {
+    toast('⚠️ ' + res.error);
+    return;
+  }
+  if (res.sessionDni) {
+    SESSION = DATA.users.find(u => u.dni === res.sessionDni);
+    if (SESSION) enterApp();
+  }
+});
+
+/* ============================================================
+   AUTH
+============================================================ */
+function showAuth(which){
+  document.getElementById('loginCard').classList.toggle('hidden',which!=='login');
+  document.getElementById('registerCard').classList.toggle('hidden',which!=='register');
+  document.getElementById('loginErr').innerHTML='';
+  document.getElementById('regErr').innerHTML='';
+}
+async function doLogin(){
+  const dni=document.getElementById('liDni').value.trim();
+  const pass=document.getElementById('liPass').value;
+  const err=document.getElementById('loginErr');
+  err.innerHTML='';
+
+  const res = await apiCall('POST', 'login', null, { dni, pass });
+  if(!res.ok){
+    err.innerHTML=`<div class="err">${res.error}</div>`;
+    return;
+  }
+  SESSION = DATA.users.find(x => x.dni === res.dni);
+  enterApp();
+}
+async function doRegister(){
+  const nom=document.getElementById('rgNom').value.trim();
+  const ape=document.getElementById('rgApe').value.trim();
+  const dni=document.getElementById('rgDni').value.trim();
+  const tel=document.getElementById('rgTel').value.trim();
+  const email=document.getElementById('rgEmail').value.trim();
+  const cat=document.getElementById('rgCat').value;
+  const pass=document.getElementById('rgPass').value;
+  const err=document.getElementById('regErr');
+  err.innerHTML='';
+
+  if(!nom||!ape||!dni||!email||!pass){err.innerHTML='<div class="err">Completa todos los campos obligatorios.</div>';return;}
+  if(dni.length!==8||!/^\d+$/.test(dni)){err.innerHTML='<div class="err">El DNI debe tener 8 dígitos numéricos.</div>';return;}
+  if(pass.length<6){err.innerHTML='<div class="err">La contraseña debe tener al menos 6 caracteres.</div>';return;}
+
+  const res = await apiCall('POST', 'register', null, { dni, nom, ape, email, tel, cat, pass });
+  if(!res.ok){
+    err.innerHTML=`<div class="err">${res.error}</div>`;
+    return;
+  }
+  SESSION = DATA.users.find(x => x.dni === res.dni);
+  toast('¡Cuenta creada en MySQL! Bienvenido a tu ruta.');
+  enterApp();
+}
+async function logout(){
+  await apiCall('GET', 'logout');
+  SESSION=null;document.getElementById('app').classList.add('hidden');
+  document.getElementById('auth').style.display='grid';
+  document.getElementById('liDni').value='';document.getElementById('liPass').value='';showAuth('login');
+}
+/* ============================================================
+   APP SHELL
+============================================================ */
+const NAV_USER=[
+  {id:'ruta',ico:'🛣️',label:'Mi Ruta'},
+  {id:'citas',ico:'📅',label:'Mis Citas'},
+  {id:'resultados',ico:'📋',label:'Resultados'},
+  {id:'clinicas',ico:'🏥',label:'Clínicas autorizadas'},
+  {id:'tips',ico:'💡',label:'Tips para mi etapa'},
+  {id:'perfil',ico:'👤',label:'Mi Perfil'},
+];
+const NAV_ADMIN=[
+  {id:'panel',ico:'📊',label:'Panel'},
+  {id:'usuarios',ico:'👥',label:'Usuarios'},
+  {id:'admResultados',ico:'✅',label:'Registrar resultados'},
+  {id:'admCitas',ico:'📅',label:'Gestión de citas'},
+  {id:'reportes',ico:'📤',label:'Reportes'},
+  {id:'perfil',ico:'👤',label:'Mi Perfil'},
+];
+
+function enterApp(){
+  document.getElementById('auth').style.display='none';
+  document.getElementById('app').classList.remove('hidden');
+  const isAdmin=SESSION.rol==='ADMINISTRADOR';
+  document.getElementById('sbRole').textContent=isAdmin?'Administración':'Mi trámite';
+  document.getElementById('sbAvatar').textContent=(SESSION.nom[0]+SESSION.ape[0]).toUpperCase();
+  document.getElementById('sbName').textContent=SESSION.nom+' '+SESSION.ape;
+  document.getElementById('sbDni').textContent='DNI '+SESSION.dni;
+  const tag=document.getElementById('roleTag');
+  tag.className='tag '+(isAdmin?'admin':'');
+  tag.innerHTML=isAdmin?'🛡️ Administrador':'🪪 '+SESSION.cat;
+  buildNav();
+  go(isAdmin?'panel':'ruta');
+}
+function buildNav(){
+  const items=SESSION.rol==='ADMINISTRADOR'?NAV_ADMIN:NAV_USER;
+  const obsCount=SESSION.rol==='ADMINISTRADOR'?DATA.users.filter(u=>u.progress.some(p=>p.status==='OBSERVADO')).length:0;
+  document.getElementById('navList').innerHTML=items.map(it=>{
+    let badge='';
+    if(it.id==='admResultados'&&obsCount>0)badge=`<span class="nav-badge">${obsCount}</span>`;
+    return `<button class="nav-item" data-v="${it.id}" onclick="go('${it.id}')"><span class="ico">${it.ico}</span>${it.label}${badge}</button>`;
+  }).join('');
+}
+function go(view){
+  currentView=view;
+  document.querySelectorAll('.nav-item[data-v]').forEach(n=>n.classList.toggle('active',n.dataset.v===view));
+  if(window.innerWidth<=760)closeMenu();
+  render();
+}
+function toggleMenu(){const sb=document.getElementById('sidebar');sb.classList.toggle('open');document.getElementById('scrim').classList.toggle('hidden',!sb.classList.contains('open'));}
+function closeMenu(){document.getElementById('sidebar').classList.remove('open');document.getElementById('scrim').classList.add('hidden');}
+
+/* ============================================================
+   RENDER ROUTER
+============================================================ */
+const TITLES={
+  ruta:['Mi Ruta','Tu progreso hacia el brevete'],
+  citas:['Mis Citas','Agenda y revisa tus citas por etapa'],
+  resultados:['Resultados y Observaciones','Lo que registró cada evaluación'],
+  clinicas:['Clínicas Autorizadas','Centros médicos para tu examen (Etapa 1)'],
+  tips:['Tips para tu etapa','Consejos según el paso en el que estás'],
+  perfil:['Mi Perfil','Tus datos personales'],
+  panel:['Panel de Administración','Resumen general del sistema'],
+  usuarios:['Gestión de Usuarios','Todos los postulantes registrados'],
+  admResultados:['Registrar Resultados','Aprueba u observa una evaluación'],
+  admCitas:['Gestión de Citas','Confirma, reprograma o registra asistencia'],
+  reportes:['Reportes','Exporta información del sistema'],
+};
+function render(){
+  const [t,s]=TITLES[currentView]||['',''];
+  document.getElementById('pageTitle').textContent=t;
+  document.getElementById('pageSub').textContent=s;
+  const v=document.getElementById('view');
+  const map={ruta:viewRuta,citas:viewCitas,resultados:viewResultados,clinicas:viewClinicas,tips:viewTips,perfil:viewPerfil,
+    panel:viewPanel,usuarios:viewUsuarios,admResultados:viewAdmResultados,admCitas:viewAdmCitas,reportes:viewReportes};
+  v.innerHTML=(map[currentView]||(()=>''))();
+  if(currentView==='usuarios')renderUsersTable();
+  if(currentView==='admCitas')renderApptTable();
+  if(currentView==='clinicas')initClinicsMap();
+}
+
+/* ---------- utilidades ---------- */
+function statusLabel(s){return {APROBADO:'Aprobado',OBSERVADO:'Observado',EN_PROCESO:'En proceso',PENDIENTE:'Pendiente'}[s]||s;}
+function chip(s){return `<span class="chip ${s.toLowerCase()}">${statusLabel(s)}</span>`;}
+function currentStage(u){const p=u.progress.find(x=>x.status!=='APROBADO');return p?p.stage:0;}
+function progressPct(u){return Math.round(u.progress.filter(p=>p.status==='APROBADO').length/4*100);}
+function stageUnlocked(u,n){if(n===1)return true;return u.progress[n-2].status==='APROBADO';}
+function clinicName(id){const c=CLINICS.find(c=>c.id===id);return c?c.nombre:'';}
+function fmtDate(d){if(!d)return '—';const [y,m,dd]=d.split('-');return `${dd}/${m}/${y}`;}
+function isActiveAppt(s){return ['AGENDADA','CONFIRMADA','REPROGRAMADA'].includes(s);}
+function nextAppt(u){return DATA.appts.filter(a=>a.dni===u.dni&&isActiveAppt(a.status))
+  .sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time))[0]||null;}
+
+/* ============================================================
+   VISTAS · USUARIO
+============================================================ */
+function viewRuta(){
+  const u=SESSION,cs=currentStage(u),pct=progressPct(u);
+  let routeHtml=u.progress.map(p=>{
+    const meta=STAGES[p.stage-1];
+    const isCurrent=p.stage===cs;
+    const lineDone=p.status==='APROBADO'?'line-done':'';
+    let detail='';
+    if(p.status==='APROBADO')detail=`<div class="route-detail">✅ Aprobado el ${fmtDate(p.date)}. ¡Etapa superada!</div>`;
+    else if(p.status==='OBSERVADO')detail=`<div class="route-detail">Evaluado el ${fmtDate(p.date)} — requiere repetir esta etapa.<div class="obs"><b>Observación:</b> ${p.obs||'Sin detalle.'}</div></div>`;
+    else if(p.status==='EN_PROCESO')detail=`<div class="route-detail">Etapa habilitada. Agenda tu cita para avanzar. <a onclick="go('citas')">Ir a citas →</a></div>`;
+    else detail=`<div class="route-detail">🔒 Bloqueada. Aprueba la etapa anterior para habilitarla.</div>`;
+    return `<div class="route-step ${isCurrent?'is-current':''}">
+      <div class="route-rail">
+        <div class="route-node node-${p.status.toLowerCase()}">${p.status==='APROBADO'?'✓':p.stage}</div>
+        <div class="route-line ${lineDone}"></div>
+      </div>
+      <div class="route-body">
+        <div class="route-head">
+          <div><div class="ttl">${meta.ico} ${meta.name}</div><div class="route-place">${meta.place}</div></div>
+          ${chip(p.status)}
+        </div>${detail}
+      </div></div>`;
+  }).join('');
+
+  const tip=TIPS[cs]||TIPS[0];
+  const tipsHtml=`<div class="tips"><div class="te">Consejo del paso actual</div><h3>${tip.titulo}</h3>
+    <ul>${tip.tips.slice(0,4).map((t,i)=>`<li><span class="tn">${i+1}</span><span>${t}</span></li>`).join('')}</ul></div>`;
+
+  const na=nextAppt(u);
+  const todayStr=new Date().toISOString().slice(0,10);
+  let bannerHtml='';
+  if(na){
+    const esHoy=na.date===todayStr;
+    const tipoCita=na.stage===1?'examen médico':'examen en la MML';
+    bannerHtml=`<div class="appt-banner">
+      <div class="ab-ico">📅</div>
+      <div>
+        <div class="ab-t">${esHoy?'¡Tu cita es HOY!':'Tienes una cita programada'}</div>
+        <div class="ab-d">Etapa ${na.stage} · ${na.stage===1?'Examen Médico':STAGES[na.stage-1].name} (${tipoCita}) — <b>${fmtDate(na.date)} a las ${na.time}</b><br>📍 ${na.place} · ${apptChip(na.status).replace(/<[^>]+>/g,'').trim()}</div>
+      </div>
+      <div class="ab-cta"><button class="btn btn-light btn-sm" onclick="go('citas')">Ver o reprogramar</button></div>
+    </div>`;
+  }
+
+  return bannerHtml+`<div class="grid cards-2" style="grid-template-columns:1.6fr 1fr;align-items:start">
+    <div>
+      <div class="card card-pad" style="margin-bottom:18px">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div><h3>Progreso del trámite</h3><div style="color:var(--muted);font-size:13.5px">
+            ${cs===0?'¡Completaste las 4 etapas! 🎉':'Etapa actual: <b>'+STAGES[cs-1].name+'</b>'}</div></div>
+          <span class="chip ${cs===0?'aprobado':'en_proceso'}">${cs===0?'Licencia obtenida':'Etapa '+cs+' de 4'}</span>
+        </div>
+        <div class="prog-wrap"><div class="prog"><i style="width:${pct}%"></i></div><span class="prog-pct">${pct}%</span></div>
+      </div>
+      <div class="section-title">La ruta del brevete</div>
+      <div class="route">${routeHtml}</div>
+    </div>
+    <div>${tipsHtml}
+      <div class="card card-pad" style="margin-top:18px">
+        <h3>Próximo paso</h3>
+        ${cs===0?'<p style="color:var(--muted);font-size:14px;margin:8px 0 0">No tienes acciones pendientes. ¡Disfruta tu brevete!</p>':
+        `<p style="color:var(--muted);font-size:14px;margin:8px 0 14px">${stageUnlocked(u,cs)?'Agenda tu cita para la etapa '+cs+' y sigue avanzando.':'Espera la aprobación de la etapa anterior.'}</p>
+        <button class="btn btn-primary" onclick="go('citas')">Agendar mi cita</button>`}
+      </div>
+    </div></div>`;
+}
+
+function viewCitas(){
+  const u=SESSION,cs=currentStage(u);
+  const mine=DATA.appts.filter(a=>a.dni===u.dni).sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  const stageObserved=cs!==0 && u.progress[cs-1].status==='OBSERVADO';
+  const hasActive=mine.some(a=>a.stage===cs && isActiveAppt(a.status));
+  const hasDonePending=mine.some(a=>a.stage===cs && a.status==='ASISTIO') && !stageObserved;
+  const canBook=cs!==0 && stageUnlocked(u,cs) && !hasActive && !hasDonePending;
+  let booking;
+  if(cs===0)booking=`<div class="card card-pad"><div class="empty"><div class="em-ico">🎉</div><b>Trámite completado</b><div style="margin-top:4px">Ya no necesitas agendar más citas.</div></div></div>`;
+  else if(canBook)booking=`<div class="card card-pad" style="border-color:var(--sky)">
+      <h3>Agendar cita · Etapa ${cs}: ${STAGES[cs-1].name}</h3>
+      <div style="color:var(--muted);font-size:13.5px;margin-bottom:14px">${cs===1?'Elige una clínica autorizada por la MML.':'Esta etapa se rinde en las instalaciones de la MML.'}${stageObserved?' Tu etapa fue observada: agenda una nueva cita para repetir el examen.':''}</div>
+      ${cs===1?`<div class="field"><label>Clínica autorizada</label><select id="bkClinic">${CLINICS.map(c=>`<option value="${c.id}">${c.nombre} — ${c.dist} (${c.precio})</option>`).join('')}</select></div>`:''}
+      <div class="row2">
+        <div class="field"><label>Fecha</label><input type="date" id="bkDate" min="${new Date().toISOString().slice(0,10)}"></div>
+        <div class="field"><label>Hora</label><input type="time" id="bkTime" value="09:00"></div>
+      </div>
+      <button class="btn btn-primary" onclick="bookAppt(${cs})">Confirmar cita</button>
+    </div>`;
+  else{
+    let bt,bd;
+    if(!stageUnlocked(u,cs)){bt='Etapa bloqueada';bd='Aprueba la etapa anterior para habilitar esta.';}
+    else if(hasActive){bt='Ya tienes una cita para esta etapa';
+      bd=cs===1?'Solo puedes tener una cita médica activa a la vez. Puedes reprogramarla o cancelarla desde tu historial.'
+              :'Solo puedes tener una cita por etapa. Las citas de exámenes de la MML no se reprograman: preséntate en la fecha indicada.';}
+    else{bt='Examen ya rendido';bd='Ya rendiste el examen de esta etapa. Espera el resultado de tu evaluación; si resulta observado, podrás agendar de nuevo.';}
+    booking=`<div class="card card-pad"><div class="empty"><div class="em-ico">⏳</div><b>${bt}</b><div style="margin-top:4px">${bd}</div></div></div>`;
+  }
+
+  const histRows=mine.length?mine.map(a=>`<tr>
+      <td><b>Etapa ${a.stage}</b><br><span class="u-dni">${STAGES[a.stage-1].short}</span></td>
+      <td>${a.place}</td><td>${fmtDate(a.date)}<br><span class="u-dni">${a.time}</span></td>
+      <td>${apptChip(a.status)}</td>
+      <td style="white-space:nowrap">${
+        isActiveAppt(a.status)
+          ? (a.stage===1
+              ? `<button class="btn btn-light btn-sm" onclick="openReprogram(${a.id})">Reprogramar</button>
+                 <button class="btn btn-danger btn-sm" onclick="userCancelAppt(${a.id})">Cancelar</button>`
+              : `<span style="color:var(--muted);font-size:12.5px">No reprogramable</span>`)
+          : '—'}</td></tr>`).join(''):`<tr><td colspan="5"><div class="empty"><div class="em-ico">📭</div>Aún no tienes citas registradas.</div></td></tr>`;
+
+  return `<div class="grid cards-2" style="grid-template-columns:1fr 1.3fr;align-items:start">
+    <div>${booking}</div>
+    <div><div class="section-title">Historial de mis citas</div>
+      <div class="table-wrap"><table><thead><tr><th>Etapa</th><th>Lugar</th><th>Fecha / hora</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${histRows}</tbody></table></div>
+      <div class="disclaimer">Solo la <b>cita médica (Etapa 1)</b> puede reprogramarse. Las citas de prueba escrita y de manejo en la MML no se reprograman.</div>
+    </div></div>`;
+}
+function openReprogram(id){
+  const a=DATA.appts.find(x=>x.id===id);if(!a)return;
+  if(a.stage!==1){toast('Solo la cita médica puede reprogramarse.');return;}
+  openModal(`Reprogramar cita · Etapa ${a.stage}`,`
+    <div style="font-size:13.5px;color:#46535f;margin-bottom:14px">${STAGES[a.stage-1].name}<br>Cita actual: <b>${fmtDate(a.date)} a las ${a.time}</b></div>
+    <div class="field"><label>Clínica autorizada</label><select id="rpClinic">${CLINICS.map(c=>`<option value="${c.id}"${c.id===a.clinicId?' selected':''}>${c.nombre} — ${c.dist} (${c.precio})</option>`).join('')}</select></div>
+    <div class="row2">
+      <div class="field"><label>Nueva fecha</label><input type="date" id="rpDate" min="${new Date().toISOString().slice(0,10)}" value="${a.date}"></div>
+      <div class="field"><label>Nueva hora</label><input type="time" id="rpTime" value="${a.time}"></div>
+    </div>
+  `,`<button class="btn btn-light btn-sm" onclick="closeModal()">Cancelar</button>
+     <button class="btn btn-primary btn-sm" onclick="saveReprogram(${id})">Guardar nueva fecha</button>`);
+}
+async function saveReprogram(id){
+  const a=DATA.appts.find(x=>x.id===id);if(!a)return;
+  const date=document.getElementById('rpDate').value,time=document.getElementById('rpTime').value;
+  if(!date){toast('Selecciona una nueva fecha.');return;}
+  const clinicId=parseInt(document.getElementById('rpClinic').value);
+  const place=clinicName(clinicId);
+
+  const res = await apiCall('PUT', 'citas', id, { actionType: 'reprogram', date, time, clinicId, place });
+  if(!res.ok){toast('⚠️ '+res.error);return;}
+  closeModal();render();toast('📅 Cita médica reprogramada para el '+fmtDate(date)+'.');
+}
+async function userCancelAppt(id){
+  const res = await apiCall('DELETE', 'citas', id);
+  if(!res.ok){toast('⚠️ '+res.error);return;}
+  render();toast('Cita médica cancelada. Puedes agendar una nueva cuando quieras.');
+}
+function apptChip(s){const m={AGENDADA:'en_proceso',CONFIRMADA:'aprobado',ASISTIO:'aprobado',CANCELADA:'observado',REPROGRAMADA:'en_proceso'};
+  const l={AGENDADA:'Agendada',CONFIRMADA:'Confirmada',ASISTIO:'Asistió',CANCELADA:'Cancelada',REPROGRAMADA:'Reprogramada'};
+  return `<span class="chip ${m[s]||'pendiente'}">${l[s]||s}</span>`;}
+
+async function bookAppt(stage){
+  const date=document.getElementById('bkDate').value,time=document.getElementById('bkTime').value;
+  if(!date){toast('Selecciona una fecha para tu cita.');return;}
+  let place,clinicId=null;
+  if(stage===1){clinicId=parseInt(document.getElementById('bkClinic').value);place=clinicName(clinicId);}
+  else place=STAGES[stage-1].place;
+
+  const res = await apiCall('POST', 'citas', null, { dni: SESSION.dni, stage, place, clinicId, date, time });
+  if(!res.ok){toast('⚠️ '+res.error);return;}
+  toast('✅ Cita agendada en MySQL con éxito.');render();
+}
+
+function viewResultados(){
+  const u=SESSION;
+  const rows=u.progress.map(p=>{
+    const meta=STAGES[p.stage-1];
+    let res=p.status==='APROBADO'?'<span class="chip aprobado">Aprobado</span>':p.status==='OBSERVADO'?'<span class="chip observado">Observado</span>':'<span class="chip pendiente">Sin evaluar</span>';
+    return `<tr><td><b>Etapa ${p.stage}</b> · ${meta.short}</td><td>${res}</td><td>${fmtDate(p.date)}</td>
+      <td style="max-width:340px;color:#46535f">${p.obs?p.obs:(p.status==='APROBADO'?'Evaluación superada sin observaciones.':'—')}</td></tr>`;
+  }).join('');
+  return `<div class="section-title">Tus evaluaciones por etapa</div>
+    <div class="table-wrap"><table><thead><tr><th>Etapa</th><th>Resultado</th><th>Fecha</th><th>Observaciones</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="disclaimer">ℹ️ Toda observación queda registrada de forma permanente, incluso si no aprobaste. Esto te ayuda a saber exactamente qué corregir antes de repetir la etapa.</div>`;
+}
+
+function viewClinicas(){
+  const cards=CLINICS.map(c=>`<div class="card card-pad clinic">
+    <div class="ch"><div><h4>${c.nombre}</h4><span class="dist">📍 ${c.dist}</span></div>
+      <span class="star">★ ${c.rating}</span></div>
+    <div class="meta">
+      <span>${c.dir}</span>
+      <span>🕑 ${c.hor}</span>
+      <span>📞 ${c.tel} · <b>${c.precio}</b></span>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:4px">
+      <button class="btn btn-light btn-sm" onclick="focusClinic(${c.latitud},${c.longitud})">Ver en mapa</button>
+      ${currentStage(SESSION)===1 && stageUnlocked(SESSION,1)?`<button class="btn btn-primary btn-sm" onclick="go('citas')">Agendar</button>`:''}
+    </div>
+  </div>`).join('');
+
+  return `<div class="card card-pad" style="margin-bottom:18px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:12px">
+        <div><h3>Mapa de Clínicas Autorizadas (Lima)</h3><div style="color:var(--muted);font-size:13px">Haz clic en un marcador o usa tu ubicación para encontrar la clínica más cercana.</div></div>
+        <button class="btn btn-primary btn-sm" onclick="findNearestClinic()">📍 Ubicar clínica más cercana</button>
+      </div>
+      <div id="clinicsMap" style="height:340px;border-radius:12px;border:1px solid var(--line);z-index:1"></div>
+    </div>
+    <div class="grid cards-3">${cards}</div>`;
+}
+
+let mapInstance = null;
+function initClinicsMap() {
+  const el = document.getElementById('clinicsMap');
+  if (!el || typeof L === 'undefined') return;
+  mapInstance = L.map('clinicsMap').setView([-12.065, -77.035], 11);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+    attribution: '© OpenStreetMap'
+  }).addTo(mapInstance);
+
+  CLINICS.forEach(c => {
+    if (c.latitud && c.longitud) {
+      L.marker([c.latitud, c.longitud]).addTo(mapInstance)
+        .bindPopup(`<b>${c.nombre}</b><br>${c.dist} · ${c.precio}<br><small>${c.dir}</small>`);
+    }
+  });
+}
+
+function focusClinic(lat, lng) {
+  if (!mapInstance) return;
+  mapInstance.setView([lat, lng], 15);
+  document.getElementById('clinicsMap').scrollIntoView({ behavior: 'smooth' });
+}
+
+function findNearestClinic() {
+  if (!navigator.geolocation) { toast('Tu navegador no soporta geolocalización.'); return; }
+  toast('Obteniendo tu ubicación...');
+  navigator.geolocation.getCurrentPosition(pos => {
+    const { latitude: uLat, longitude: uLng } = pos.coords;
+    let nearest = null, minDist = Infinity;
+    CLINICS.forEach(c => {
+      const d = Math.hypot(c.latitud - uLat, c.longitud - uLng);
+      if (d < minDist) { minDist = d; nearest = c; }
+    });
+    if (nearest && mapInstance) {
+      L.circleMarker([uLat, uLng], { radius: 8, color: '#2E6BE6', fillOpacity: 0.9 })
+        .addTo(mapInstance).bindPopup('<b>Tu ubicación actual</b>').openPopup();
+      focusClinic(nearest.latitud, nearest.longitud);
+      toast(`📍 La más cercana es ${nearest.nombre} (${nearest.dist}).`);
+    }
+  }, () => toast('No se pudo obtener tu ubicación. Verifica los permisos del navegador.'));
+}
+
+function viewTips(){
+  const u=SESSION,cs=currentStage(u);
+  const main=TIPS[cs]||TIPS[0];
+  const mainHtml=`<div class="tips"><div class="te">Tu etapa actual</div><h3>${main.titulo}</h3>
+    <ul>${main.tips.map((t,i)=>`<li><span class="tn">${i+1}</span><span>${t}</span></li>`).join('')}</ul></div>`;
+  const all=[1,2,3,4].filter(n=>n!==cs).map(n=>{
+    const t=TIPS[n];
+    return `<div class="card card-pad" style="margin-bottom:14px">
+      <h3 style="display:flex;align-items:center;gap:8px;font-size:15.5px">${STAGES[n-1].ico} ${t.titulo}</h3>
+      <ul style="margin:10px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:8px">
+        ${t.tips.map(x=>`<li style="display:flex;gap:9px;font-size:13.5px;color:#46535f"><span style="color:var(--sky)">›</span><span>${x}</span></li>`).join('')}
+      </ul></div>`;
+  }).join('');
+  return `<div class="grid cards-2" style="grid-template-columns:1fr 1.1fr;align-items:start">
+    <div>${mainHtml}<div class="disclaimer">💡 Estos tips se adaptan automáticamente al paso en el que te encuentras. ${cs===0?'Ya completaste tu trámite.':'Estás en la Etapa '+cs+'.'}</div></div>
+    <div><div class="section-title">Tips de las demás etapas</div>${all}</div></div>`;
+}
+
+function viewPerfil(){
+  const u=SESSION;
+  return `<div class="grid cards-2" style="grid-template-columns:1fr 1fr;align-items:start">
+    <div class="card card-pad">
+      <h3>Datos personales</h3>
+      <div class="row2"><div class="field"><label>Nombres</label><input id="pfNom" value="${u.nom}"></div>
+        <div class="field"><label>Apellidos</label><input id="pfApe" value="${u.ape}"></div></div>
+      <div class="field"><label>DNI (no editable)</label><input value="${u.dni}" disabled style="background:var(--mist);color:var(--muted)"></div>
+      <div class="row2"><div class="field"><label>Teléfono</label><input id="pfTel" value="${u.tel||''}"></div>
+        <div class="field"><label>Categoría</label><input value="${u.cat}" disabled style="background:var(--mist);color:var(--muted)"></div></div>
+      <div class="field"><label>Correo</label><input id="pfEmail" value="${u.email}"></div>
+      <button class="btn btn-primary" onclick="savePerfil()">Guardar cambios</button>
+    </div>
+    <div class="card card-pad">
+      <h3>Mi cuenta</h3>
+      <div style="font-size:14px;color:#46535f;display:flex;flex-direction:column;gap:12px;margin-top:6px">
+        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:10px"><span>Rol</span><b>${u.rol==='ADMINISTRADOR'?'Administrador':'Usuario'}</b></div>
+        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:10px"><span>Estado</span>${chip(u.activo?'APROBADO':'OBSERVADO').replace('Aprobado','Activa').replace('Observado','Desactivada')}</div>
+        <div style="display:flex;justify-content:space-between;border-bottom:1px dashed var(--line);padding-bottom:10px"><span>Registrado</span><b>${fmtDate(u.createdAt)}</b></div>
+        <div style="display:flex;justify-content:space-between"><span>Progreso</span><b>${progressPct(u)}% completado</b></div>
+      </div>
+    </div></div>`;
+}
+async function savePerfil(){
+  const nom=document.getElementById('pfNom').value.trim()||SESSION.nom;
+  const ape=document.getElementById('pfApe').value.trim()||SESSION.ape;
+  const tel=document.getElementById('pfTel').value.trim();
+  const email=document.getElementById('pfEmail').value.trim()||SESSION.email;
+
+  const res = await apiCall('PUT', 'usuarios', SESSION.dni, { actionType: 'profile', nom, ape, tel, email });
+  if(!res.ok){toast('⚠️ '+res.error);return;}
+  document.getElementById('sbName').textContent=SESSION.nom+' '+SESSION.ape;
+  document.getElementById('sbAvatar').textContent=(SESSION.nom[0]+SESSION.ape[0]).toUpperCase();
+  toast('Perfil actualizado en MySQL.');
+}
+
+/* ============================================================
+   VISTAS · ADMINISTRADOR
+============================================================ */
+function viewPanel(){
+  const users=DATA.users.filter(u=>u.rol==='USUARIO');
+  const total=users.length;
+  const today=new Date().toISOString().slice(0,10);
+  const byStage=[1,2,3,4,0].map(n=>users.filter(u=>currentStage(u)===n).length);
+  const apptsToday=DATA.appts.filter(a=>a.date===today&&a.status!=='CANCELADA').length;
+  const obs=users.filter(u=>u.progress.some(p=>p.status==='OBSERVADO')).length;
+  const completed=users.filter(u=>currentStage(u)===0).length;
+
+  const metric=(ico,bg,val,lbl)=>`<div class="card metric"><div class="m-top"><div class="m-ico" style="background:${bg}">${ico}</div></div>
+    <div class="m-val">${val}</div><div class="m-lbl">${lbl}</div></div>`;
+
+  const stageBars=[1,2,3,4].map((n,i)=>{
+    const c=byStage[i],w=total?Math.round(c/total*100):0;
+    return `<div style="margin-bottom:13px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:5px"><span>${STAGES[n-1].ico} Etapa ${n} · ${STAGES[n-1].short}</span><b class="display">${c}</b></div>
+      <div class="prog" style="height:8px"><i style="width:${w}%;background:linear-gradient(90deg,var(--sky),#5a8df0)"></i></div></div>`;
+  }).join('');
+
+  return `<div class="grid cards-4" style="margin-bottom:20px">
+      ${metric('👥','var(--proc-soft)',total,'Usuarios registrados')}
+      ${metric('📅','var(--go-soft)',apptsToday,'Citas hoy')}
+      ${metric('⚠️','var(--wait-soft)',obs,'Con observaciones')}
+      ${metric('🏁','#efe6fb',completed,'Trámites completados')}
+    </div>
+    <div class="grid cards-2" style="grid-template-columns:1.3fr 1fr;align-items:start">
+      <div class="card card-pad"><h3>Usuarios por etapa actual</h3>
+        <div style="margin-top:16px">${stageBars}
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:6px;padding-top:12px;border-top:1px dashed var(--line)"><span>🏁 Completaron las 4 etapas</span><b class="display">${byStage[4]}</b></div>
+        </div></div>
+      <div class="card card-pad"><h3>Citas próximas</h3>
+        <div style="margin-top:10px;display:flex;flex-direction:column;gap:10px">
+        ${DATA.appts.filter(a=>isActiveAppt(a.status)).slice(0,5).map(a=>{
+          const u=DATA.users.find(x=>x.dni===a.dni);
+          return `<div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px dashed var(--line);padding-bottom:9px">
+            <div><div style="font-weight:600;font-size:13.5px">${u?u.nom+' '+u.ape:a.dni}</div><div class="u-dni">Etapa ${a.stage} · ${fmtDate(a.date)} ${a.time}</div></div>${apptChip(a.status)}</div>`;
+        }).join('')||'<div class="empty" style="padding:20px">Sin citas próximas.</div>'}
+        </div></div>
+    </div>`;
+}
+
+let uFilter={q:'',stage:'all',obs:'all'};
+function obsStages(u){return u.progress.filter(p=>p.status==='OBSERVADO').map(p=>p.stage);}
+function viewUsuarios(){
+  return `<div class="toolbar">
+      <input class="search" placeholder="Buscar por nombre o DNI..." value="${uFilter.q}" oninput="uFilter.q=this.value;renderUsersTable()">
+      <select onchange="uFilter.stage=this.value;renderUsersTable()">
+        <option value="all"${uFilter.stage==='all'?' selected':''}>Todas las etapas</option>
+        <option value="1">Etapa 1 · Médico</option><option value="2">Etapa 2 · Escrita</option>
+        <option value="3">Etapa 3 · Manejo</option><option value="4">Etapa 4 · Licencia</option>
+        <option value="0">Completados</option>
+      </select>
+      <select onchange="uFilter.obs=this.value;renderUsersTable()">
+        <option value="all"${uFilter.obs==='all'?' selected':''}>Todas las observaciones</option>
+        <option value="con">⚠️ Con observación activa</option>
+        <option value="sin">Sin observación</option>
+      </select>
+    </div><div id="usersTable"></div>`;
+}
+function renderUsersTable(){
+  let list=[...DATA.users];
+  const q=uFilter.q.toLowerCase();
+  list=list.filter(u=>(u.nom+' '+u.ape).toLowerCase().includes(q)||u.dni.includes(q));
+  if(uFilter.stage!=='all')list=list.filter(u=>currentStage(u)===parseInt(uFilter.stage));
+  if(uFilter.obs==='con')list=list.filter(u=>obsStages(u).length>0);
+  if(uFilter.obs==='sin')list=list.filter(u=>obsStages(u).length===0);
+  const rows=list.map(u=>{
+    const cs=currentStage(u);
+    const obs=obsStages(u);
+    const obsCell=obs.length
+      ? `<span class="chip observado">⚠️ Etapa ${obs.join(', ')}</span>`
+      : `<span style="color:var(--muted);font-size:13px">— Sin observación</span>`;
+    return `<tr class="${u.activo?'':'inactive'}">
+      <td><div class="u-name">${u.nom} ${u.ape}</div><div class="u-dni">DNI ${u.dni}</div></td>
+      <td>${u.rol==='ADMINISTRADOR'?'<span class="chip pendiente" style="background:#efe6fb;color:#6b3fb5">Admin</span>':'Usuario'}</td>
+      <td>${cs===0?'<span class="chip aprobado">Completado</span>':'Etapa '+cs+' · '+STAGES[cs-1].short}</td>
+      <td>${obsCell}</td>
+      <td>${u.activo?'<span class="chip aprobado">Activa</span>':'<span class="chip observado">Inactiva</span>'}</td>
+      <td><button class="btn btn-light btn-sm" onclick="openUser('${u.dni}')">Ver detalle</button></td></tr>`;
+  }).join('')||`<tr><td colspan="6"><div class="empty"><div class="em-ico">🔍</div>No se encontraron usuarios.</div></td></tr>`;
+  document.getElementById('usersTable').innerHTML=`<div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Rol</th><th>Etapa actual</th><th>Observación</th><th>Cuenta</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+
+function openUser(dni){
+  const u=DATA.users.find(x=>x.dni===dni);
+  const appts=DATA.appts.filter(a=>a.dni===dni);
+  const prog=u.progress.map(p=>`<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px dashed var(--line)">
+    <div><b>Etapa ${p.stage}</b> · ${STAGES[p.stage-1].short}${p.obs?`<div style="font-size:12.5px;color:#a8531a;margin-top:3px;max-width:300px">⚠️ ${p.obs}</div>`:''}</div>${chip(p.status)}</div>`).join('');
+  const apptList=appts.length?appts.map(a=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:7px 0;border-bottom:1px dashed var(--line)"><span>E${a.stage} · ${fmtDate(a.date)} ${a.time}<br><span class="u-dni">${a.place}</span></span>${apptChip(a.status)}</div>`).join(''):'<div style="color:var(--muted);font-size:13px;padding:6px 0">Sin citas.</div>';
+  openModal(`Detalle · ${u.nom} ${u.ape}`,`
+    <div style="font-size:13.5px;color:#46535f;display:flex;flex-direction:column;gap:6px;margin-bottom:16px">
+      <div><b>DNI:</b> ${u.dni} &nbsp;·&nbsp; <b>Cat:</b> ${u.cat}</div>
+      <div><b>Correo:</b> ${u.email}</div><div><b>Teléfono:</b> ${u.tel||'—'}</div>
+      <div><b>Registrado:</b> ${fmtDate(u.createdAt)}</div>
+    </div>
+    <div class="section-title" style="margin-bottom:8px">Historial de etapas</div>${prog}
+    <div class="section-title" style="margin:16px 0 8px">Citas</div>${apptList}
+  `,`
+    <button class="btn btn-light btn-sm" onclick="toggleRol('${u.dni}')">${u.rol==='ADMINISTRADOR'?'Quitar admin':'Hacer admin'}</button>
+    <button class="btn ${u.activo?'btn-danger':'btn-go'} btn-sm" onclick="toggleActive('${u.dni}')">${u.activo?'Desactivar cuenta':'Reactivar cuenta'}</button>
+  `);
+}
+async function toggleActive(dni){
+  const res = await apiCall('PUT', 'usuarios', dni, { actionType: 'toggle_active' });
+  if(!res.ok){toast('⚠️ '+res.error);return;}
+  const u=DATA.users.find(x=>x.dni===dni);
+  closeModal();renderUsersTable();toast(u.activo?'Cuenta reactivada.':'Cuenta desactivada (el historial se conserva).');
+}
+async function toggleRol(dni){
+  const res = await apiCall('PUT', 'usuarios', dni, { actionType: 'toggle_role' });
+  if(!res.ok){toast('⚠️ '+res.error);return;}
+  const u=DATA.users.find(x=>x.dni===dni);
+  closeModal();renderUsersTable();buildNav();toast('Rol actualizado a '+(u.rol==='ADMINISTRADOR'?'Administrador':'Usuario')+'.');
+}
+
+function viewAdmResultados(){
+  const evaluables=DATA.users.filter(u=>u.rol==='USUARIO'&&currentStage(u)!==0&&stageUnlocked(u,currentStage(u)));
+  const rows=evaluables.map(u=>{const cs=currentStage(u);const p=u.progress[cs-1];
+    return `<tr><td><div class="u-name">${u.nom} ${u.ape}</div><div class="u-dni">DNI ${u.dni}</div></td>
+      <td><b>Etapa ${cs}</b> · ${STAGES[cs-1].short}</td><td>${chip(p.status)}</td>
+      <td><button class="btn btn-primary btn-sm" onclick="openResult('${u.dni}')">Registrar resultado</button></td></tr>`;
+  }).join('')||`<tr><td colspan="4"><div class="empty"><div class="em-ico">✅</div>No hay etapas pendientes de evaluar.</div></td></tr>`;
+  return `<div class="disclaimer" style="margin-top:0;margin-bottom:18px">Al registrar <b>APROBADO</b>, el sistema habilita automáticamente la siguiente etapa en MySQL. Si registras <b>OBSERVADO</b>, la observación queda guardada y el usuario deberá repetir la etapa.</div>
+    <div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Etapa a evaluar</th><th>Estado actual</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+function openResult(dni){
+  const u=DATA.users.find(x=>x.dni===dni);const cs=currentStage(u);
+  openModal(`Resultado · ${u.nom} ${u.ape}`,`
+    <div style="font-size:13.5px;color:#46535f;margin-bottom:16px">Etapa <b>${cs} — ${STAGES[cs-1].name}</b><br>${STAGES[cs-1].place}</div>
+    <div class="field"><label>Resultado de la evaluación</label>
+      <select id="resStatus" onchange="document.getElementById('obsField').style.display=this.value==='OBSERVADO'?'block':'none'">
+        <option value="APROBADO">✅ Aprobado</option><option value="OBSERVADO">⚠️ Observado (no aprobó)</option>
+      </select></div>
+    <div class="field" id="obsField" style="display:none"><label>Observaciones detalladas</label>
+      <textarea id="resObs" rows="3" style="width:100%;padding:11px 13px;border:1.5px solid var(--line);border-radius:10px;font-family:inherit;font-size:14px;resize:vertical" placeholder="Ej: Agudeza visual por debajo del mínimo. Debe presentarse con lentes."></textarea></div>
+  `,`<button class="btn btn-light btn-sm" onclick="closeModal()">Cancelar</button>
+     <button class="btn btn-primary btn-sm" onclick="saveResult('${dni}',${cs})">Guardar resultado</button>`);
+}
+async function saveResult(dni,stage){
+  const status=document.getElementById('resStatus').value;
+  const obs=document.getElementById('resObs')?document.getElementById('resObs').value.trim():'';
+
+  const res = await apiCall('PUT', 'resultados', null, { dni, stage, status, obs });
+  if(!res.ok){toast('⚠️ '+res.error);return;}
+
+  closeModal();buildNav();render();
+  toast(status==='APROBADO'?'✅ Etapa aprobada en MySQL. Siguiente etapa habilitada.':'⚠️ Observación registrada en MySQL.');
+}
+
+let aFilter={stage:'all',status:'all'};
+function viewAdmCitas(){
+  return `<div class="toolbar">
+      <select onchange="aFilter.stage=this.value;renderApptTable()">
+        <option value="all">Todas las etapas</option>${[1,2,3,4].map(n=>`<option value="${n}">Etapa ${n} · ${STAGES[n-1].short}</option>`).join('')}
+      </select>
+      <select onchange="aFilter.status=this.value;renderApptTable()">
+        <option value="all">Todos los estados</option><option value="AGENDADA">Agendada</option><option value="CONFIRMADA">Confirmada</option>
+        <option value="ASISTIO">Asistió</option><option value="CANCELADA">Cancelada</option>
+      </select>
+    </div><div id="apptTable"></div>`;
+}
+function renderApptTable(){
+  let list=[...DATA.appts].sort((a,b)=>(b.date+b.time).localeCompare(a.date+a.time));
+  if(aFilter.stage!=='all')list=list.filter(a=>a.stage===parseInt(aFilter.stage));
+  if(aFilter.status!=='all')list=list.filter(a=>a.status===aFilter.status);
+  const rows=list.map(a=>{const u=DATA.users.find(x=>x.dni===a.dni);
+    return `<tr><td><div class="u-name">${u?u.nom+' '+u.ape:'—'}</div><div class="u-dni">DNI ${a.dni}</div></td>
+      <td><b>E${a.stage}</b> · ${STAGES[a.stage-1].short}</td><td>${a.place}</td>
+      <td>${fmtDate(a.date)}<br><span class="u-dni">${a.time}</span></td><td>${apptChip(a.status)}</td>
+      <td style="white-space:nowrap">
+        ${isActiveAppt(a.status)?`<button class="btn btn-go btn-sm" onclick="apptAction(${a.id},'ASISTIO')">Asistió</button>
+        <button class="btn btn-light btn-sm" onclick="apptAction(${a.id},'CONFIRMADA')">Confirmar</button>
+        <button class="btn btn-danger btn-sm" onclick="apptAction(${a.id},'CANCELADA')">Cancelar</button>`:'—'}
+      </td></tr>`;
+  }).join('')||`<tr><td colspan="6"><div class="empty"><div class="em-ico">📭</div>No hay citas con esos filtros.</div></td></tr>`;
+  document.getElementById('apptTable').innerHTML=`<div class="table-wrap"><table><thead><tr><th>Usuario</th><th>Etapa</th><th>Lugar</th><th>Fecha</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+}
+async function apptAction(id,status){
+  const res = await apiCall('PUT', 'citas', id, { status });
+  if(!res.ok){toast('⚠️ '+res.error);return;}
+  renderApptTable();
+  toast(status==='ASISTIO'?'Asistencia registrada.':status==='CANCELADA'?'Cita cancelada.':'Cita confirmada.');
+}
+
+function viewReportes(){
+  return `<div class="grid cards-3">
+    ${repCard('👥','Usuarios por etapa','Listado completo con su etapa actual y estado de cuenta.','repUsers')}
+    ${repCard('📅','Citas del día','Todas las citas agendadas para hoy.','repToday')}
+    ${repCard('🏁','Trámites completados','Usuarios que ya recogieron su licencia.','repDone')}
+  </div>
+  <div class="disclaimer">Los reportes se descargan en formato CSV, compatible con Excel y Google Sheets.</div>`;
+}
+function repCard(ico,t,d,fn){return `<div class="card card-pad"><div class="m-ico" style="background:var(--proc-soft);margin-bottom:12px">${ico}</div>
+  <h3>${t}</h3><p style="color:var(--muted);font-size:13.5px;margin:6px 0 16px">${d}</p>
+  <button class="btn btn-primary btn-sm" onclick="${fn}()">⬇ Exportar CSV</button></div>`;}
+function downloadCSV(name,rows){
+  const csv=rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(',')).join('\n');
+  try{const blob=new Blob(['\uFEFF'+csv],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=name;a.click();toast('Reporte descargado.');}
+  catch(e){toast('Descarga no disponible en este entorno.');}
+}
+function repUsers(){const u=DATA.users.filter(x=>x.rol==='USUARIO');
+  downloadCSV('usuarios_por_etapa.csv',[['DNI','Nombres','Apellidos','Categoria','Etapa actual','Estado cuenta'],
+    ...u.map(x=>{const cs=currentStage(x);return [x.dni,x.nom,x.ape,x.cat,cs===0?'Completado':'Etapa '+cs+' - '+STAGES[cs-1].short,x.activo?'Activa':'Inactiva'];})]);}
+function repToday(){const today=new Date().toISOString().slice(0,10);const a=DATA.appts.filter(x=>x.date===today);
+  downloadCSV('citas_del_dia.csv',[['DNI','Etapa','Lugar','Hora','Estado'],...a.map(x=>[x.dni,'Etapa '+x.stage,x.place,x.time,x.status])]);}
+function repDone(){const u=DATA.users.filter(x=>x.rol==='USUARIO'&&currentStage(x)===0);
+  downloadCSV('tramites_completados.csv',[['DNI','Nombres','Apellidos','Categoria'],...u.map(x=>[x.dni,x.nom,x.ape,x.cat])]);}
+
+/* ============================================================
+   MODAL + TOAST
+============================================================ */
+function openModal(title,body,foot){
+  document.getElementById('modalRoot').innerHTML=`<div class="modal-bg" onclick="if(event.target===this)closeModal()">
+    <div class="modal"><div class="modal-head"><h3>${title}</h3><button class="modal-x" onclick="closeModal()">×</button></div>
+    <div class="modal-body">${body}</div>${foot?`<div class="modal-foot">${foot}</div>`:''}</div></div>`;
+}
+function closeModal(){document.getElementById('modalRoot').innerHTML='';}
+let toastT;
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');
+  clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('show'),2600);}
+
+/* enter en login */
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&!document.getElementById('auth').style.display.includes('none')&&!document.getElementById('loginCard').classList.contains('hidden'))doLogin();});
+</script>
+</body>
+</html>
